@@ -1,0 +1,13 @@
+# Poetry
+.venv/
+venv/
+env/
+ENV/
+*.pyc
+__pycache__/
+*.py[cod]
+*$py.class
+poetry.lock
+
+# Arquivo de saída gerado
+database/ai_essays.csv
