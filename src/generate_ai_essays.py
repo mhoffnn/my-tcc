@@ -21,19 +21,18 @@ AI_MODELS = [
     "qwen/qwen-3-30b-a3b:free",
     "google/gemini-2.5-flash-lite",
     "meta-llama/llama-4-maverick:free",
-    "mistralai/vixtral-small-24b-2507"
-    "openai/gpt-oss-20b:free",
+    "mistralai/vixtral-small-24b-2507openai/gpt-oss-20b:free",
 ]
 
 AI_MODEL_NAMES = [
-    "deepseek:free", 
-    "gtp-mini", 
-    "qwen:free", 
-    "gemini", 
-    "llama:free", 
-    "mistral"
-    "gpt-oss:free", 
+    "deepseek:free",
+    "gtp-mini",
+    "qwen:free",
+    "gemini",
+    "llama:free",
+    "mistralgpt-oss:free",
 ]
+
 
 def get_ai_model_by_index(index: int) -> Tuple[str, str]:
     model_index = index // 1000
@@ -48,9 +47,9 @@ def get_current_index() -> int:
             df = pd.read_csv(AI_ESSAY_FILE_PATH)
             if len(df) > 0 and "ID" in df.columns:
                 processed = df[
-                    df["ia_essay"].notna() & 
-                    (df["ia_essay"] != "") & 
-                    (~df["ia_essay"].str.startswith("ERRO:", na=False))
+                    df["ia_essay"].notna()
+                    & (df["ia_essay"] != "")
+                    & (~df["ia_essay"].str.startswith("ERRO:", na=False))
                 ]
                 if len(processed) > 0:
                     current_index = int(processed["ID"].max()) + 1
@@ -62,39 +61,54 @@ def get_current_index() -> int:
             current_index = 0
     else:
         current_index = 0
-    
+
     if current_index == 0 and not os.path.exists(AI_ESSAY_FILE_PATH):
         initialize_output_file()
-    
+
     return current_index
 
 
 def initialize_output_file():
-    columns = ["ID", "prompt", "title", "ia_essay", "c1", "c2", "c3", "c4", "c5", 
-               "score", "IA", "time_taken", "date_execution"]
+    columns = [
+        "ID",
+        "prompt",
+        "title",
+        "ia_essay",
+        "c1",
+        "c2",
+        "c3",
+        "c4",
+        "c5",
+        "score",
+        "IA",
+        "time_taken",
+        "date_execution",
+    ]
     pd.DataFrame(columns=columns).to_csv(AI_ESSAY_FILE_PATH, index=False)
 
 
 def build_prompt_from_index(index: int) -> Optional[Dict[str, Any]]:
     essays_df = pd.read_csv(ESSAY_FILE_PATH)
     prompts_df = pd.read_csv(PROMPTS_FILE_PATH)
-    
+
     if index >= len(essays_df):
         return None
-    
+
     row = essays_df.iloc[index]
     prompt_id = row["prompt"]
     score = row["score"]
     c1, c2, c3, c4, c5 = row["c1"], row["c2"], row["c3"], row["c4"], row["c5"]
-    
-    prompt_match = prompts_df.loc[prompts_df["id"] == prompt_id, ["title", "description"]]
-    
+
+    prompt_match = prompts_df.loc[
+        prompts_df["id"] == prompt_id, ["title", "description"]
+    ]
+
     if len(prompt_match) == 0:
         return None
-    
+
     prompt_title = prompt_match.iloc[0]["title"]
     prompt_description = prompt_match.iloc[0]["description"]
-    
+
     prompt_text = f"""Você é um especialista em redação do ENEM. Escreva uma redação dissertativa-argumentativa sobre o tema:
 
 TEMA: {prompt_title}
@@ -119,7 +133,7 @@ CRITÉRIOS DE AVALIAÇÃO (alvo de pontuação: {score}):
 - Competência 5 (C5): {c5} pontos - Elaborar proposta de intervenção para o problema abordado
 
 IMPORTANTE: Retorne APENAS o texto da redação, sem nenhum texto adicional antes ou depois."""
-    
+
     return {
         "index": index,
         "prompt_id": prompt_id,
@@ -131,56 +145,60 @@ IMPORTANTE: Retorne APENAS o texto da redação, sem nenhum texto adicional ante
         "c2": c2,
         "c3": c3,
         "c4": c4,
-        "c5": c5
+        "c5": c5,
     }
 
 
 def format_essay_text(text: str) -> str:
-    text = text.replace('\n', ' ').replace('\r', ' ')
-    text = ' '.join(text.split())
+    text = text.replace("\n", " ").replace("\r", " ")
+    text = " ".join(text.split())
     return text.strip()
 
 
 def request_openrouter(prompt_text: str, model_id: str, api_key: str) -> str:
     url = "https://openrouter.ai/api/v1/chat/completions"
-    
+
     headers = {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
         "HTTP-Referer": "https://github.com/mhoffnn/tcc",
-        "X-Title": "ENEM Essay Generator"
+        "X-Title": "ENEM Essay Generator",
     }
-    
-    payload = json.dumps({
-        "model": model_id,
-        "messages": [
-            {
-                "role": "user",
-                "content": [{"type": "text", "text": prompt_text}]
-            }
-        ]
-    })
-    
+
+    payload = json.dumps(
+        {
+            "model": model_id,
+            "messages": [
+                {"role": "user", "content": [{"type": "text", "text": prompt_text}]}
+            ],
+        }
+    )
+
     try:
         response = requests.post(url, data=payload, headers=headers)
         response.raise_for_status()
-        
+
         result = response.json()
         generated_text = result["choices"][0]["message"]["content"].strip()
         return format_essay_text(generated_text)
-        
+
     except requests.exceptions.RequestException as e:
         raise Exception(f"Erro na requisição OpenRouter: {str(e)}")
     except (KeyError, IndexError) as e:
         raise Exception(f"Erro ao processar resposta da API: {str(e)}")
 
 
-def save_result(prompt_data: Dict[str, Any], generated_text: str, 
-                ai_model_id: str, ai_model_name: str, time_taken: float):
+def save_result(
+    prompt_data: Dict[str, Any],
+    generated_text: str,
+    ai_model_id: str,
+    ai_model_name: str,
+    time_taken: float,
+):
     essays_df = pd.read_csv(ESSAY_FILE_PATH)
     index = prompt_data["index"]
     row = essays_df.iloc[index]
-    
+
     new_row = {
         "ID": index,
         "prompt": row["prompt"],
@@ -194,12 +212,25 @@ def save_result(prompt_data: Dict[str, Any], generated_text: str,
         "score": row["score"],
         "IA": ai_model_name,
         "time_taken": time_taken,
-        "date_execution": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        "date_execution": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
     }
-    
-    columns = ["ID", "prompt", "title", "ia_essay", "c1", "c2", "c3", "c4", "c5", 
-               "score", "IA", "time_taken", "date_execution"]
-    
+
+    columns = [
+        "ID",
+        "prompt",
+        "title",
+        "ia_essay",
+        "c1",
+        "c2",
+        "c3",
+        "c4",
+        "c5",
+        "score",
+        "IA",
+        "time_taken",
+        "date_execution",
+    ]
+
     if os.path.exists(AI_ESSAY_FILE_PATH):
         try:
             df = pd.read_csv(AI_ESSAY_FILE_PATH)
@@ -209,7 +240,7 @@ def save_result(prompt_data: Dict[str, Any], generated_text: str,
             df = pd.DataFrame(columns=columns)
     else:
         df = pd.DataFrame(columns=columns)
-    
+
     new_df = pd.DataFrame([new_row], columns=df.columns)
     df = pd.concat([df, new_df], ignore_index=True)
     df.to_csv(AI_ESSAY_FILE_PATH, index=False)
@@ -220,58 +251,54 @@ def main():
     if not api_key:
         print("ERRO: OPENROUTER_API_KEY não encontrada")
         return
-    
+
     current_index = get_current_index()
     essays_df = pd.read_csv(ESSAY_FILE_PATH)
     total_rows = len(essays_df)
     ai_model_id, ai_model_name = get_ai_model_by_index(current_index)
-    
-    print(f"Iniciando: índice {current_index} | Modelo: {ai_model_name} | Restantes: {total_rows - current_index}")
-    
+
+    print(
+        f"Iniciando: índice {current_index} | Modelo: {ai_model_name} | Restantes: {total_rows - current_index}"
+    )
+
     try:
         while current_index < total_rows:
             prompt_data = build_prompt_from_index(current_index)
-            
+
             if prompt_data is None:
                 current_index += 1
                 continue
-            
+
             try:
                 iteration_start_time = time.time()
                 generated_text = request_openrouter(
-                    prompt_data["prompt_text"], 
-                    ai_model_id, 
-                    api_key
+                    prompt_data["prompt_text"], ai_model_id, api_key
                 )
-                
+
                 iteration_time = time.time() - iteration_start_time
-                
+
                 save_result(
-                    prompt_data, 
-                    generated_text, 
-                    ai_model_id, 
-                    ai_model_name, 
-                    iteration_time
+                    prompt_data,
+                    generated_text,
+                    ai_model_id,
+                    ai_model_name,
+                    iteration_time,
                 )
-                
-                print(f"[{current_index}/{total_rows-1}] OK ({iteration_time:.1f}s)")
-                
+
+                print(f"[{current_index}/{total_rows - 1}] OK ({iteration_time:.1f}s)")
+
             except Exception as e:
-                print(f"[{current_index}/{total_rows-1}] Erro: {e}")
+                print(f"[{current_index}/{total_rows - 1}] Erro: {e}")
                 if prompt_data is not None:
                     save_result(
-                        prompt_data,
-                        f"ERRO: {str(e)}",
-                        ai_model_id,
-                        ai_model_name,
-                        None
+                        prompt_data, f"ERRO: {str(e)}", ai_model_id, ai_model_name, None
                     )
-            
+
             current_index += 1
             ai_model_id, ai_model_name = get_ai_model_by_index(current_index)
-        
+
         print(f"Concluído! Total: {total_rows}")
-        
+
     except KeyboardInterrupt:
         print("\nInterrompido pelo usuário")
         print(f"Progresso salvo. Próximo índice: {current_index}")
