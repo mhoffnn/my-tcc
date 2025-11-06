@@ -16,18 +16,24 @@ AI_ESSAY_FILE_PATH = os.path.join(DATABASE_DIR, "ai_essays.csv")
 os.makedirs(os.path.dirname(AI_ESSAY_FILE_PATH), exist_ok=True)
 
 AI_MODELS = [
-    "nvidia/nemotron-nano-12b-v2-vl:free",
-    "google/gemini-2.0-flash-exp",
-    "deepseek/deepseek-chat",
-    "google/gemini-2.0-flash-exp",
+    "deepseek/deepseek-chat-v3.1:free",
     "openai/gpt-4o-mini",
-    "openai/gpt-4o-mini",
-    "openai/gpt-4o-mini"
+    "qwen/qwen-3-30b-a3b:free",
+    "google/gemini-2.5-flash-lite",
+    "meta-llama/llama-4-maverick:free",
+    "mistralai/vixtral-small-24b-2507"
+    "openai/gpt-oss-20b:free",
 ]
 
-AI_MODEL_NAMES = ["nemotron", "gemini", "deepseek", "omni", "uma ai", "uma ai", "uma ai"]
-
-# TODO: escolher os modelos que serão usados
+AI_MODEL_NAMES = [
+    "deepseek:free", 
+    "gtp-mini", 
+    "qwen:free", 
+    "gemini", 
+    "llama:free", 
+    "mistral"
+    "gpt-oss:free", 
+]
 
 def get_ai_model_by_index(index: int) -> Tuple[str, str]:
     model_index = index // 1000
@@ -218,6 +224,7 @@ def main():
     current_index = get_current_index()
     essays_df = pd.read_csv(ESSAY_FILE_PATH)
     total_rows = len(essays_df)
+    ai_model_id, ai_model_name = get_ai_model_by_index(current_index)
     
     print(f"Iniciando: índice {current_index} | Modelo: {ai_model_name} | Restantes: {total_rows - current_index}")
     
@@ -230,7 +237,6 @@ def main():
                 continue
             
             try:
-                ai_model_id, ai_model_name = get_ai_model_by_index(current_index)
                 iteration_start_time = time.time()
                 generated_text = request_openrouter(
                     prompt_data["prompt_text"], 
@@ -262,11 +268,12 @@ def main():
                     )
             
             current_index += 1
+            ai_model_id, ai_model_name = get_ai_model_by_index(current_index)
         
         print(f"Concluído! Total: {total_rows}")
         
     except KeyboardInterrupt:
-        print(f"\nInterrompido pelo usuário")
+        print("\nInterrompido pelo usuário")
         print(f"Progresso salvo. Próximo índice: {current_index}")
         print(f"Processadas: {current_index} | Restantes: {total_rows - current_index}")
         raise SystemExit(0)
