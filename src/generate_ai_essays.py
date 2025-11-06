@@ -27,6 +27,7 @@ AI_MODELS = [
 
 AI_MODEL_NAMES = ["nemotron", "gemini", "deepseek", "omni", "uma ai", "uma ai", "uma ai"]
 
+# TODO: escolher os modelos que serão usados
 
 def get_ai_model_by_index(index: int) -> Tuple[str, str]:
     model_index = index // 1000
