@@ -1,4 +1,4 @@
-# Meu TCC
+# Ferramenta para verificar se textos dissertativos argumentativos foram redigidos por IAs
 
 Projeto que gera redações do ENEM usando diferentes modelos de IA.
 
