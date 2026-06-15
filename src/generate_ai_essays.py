@@ -16,12 +16,13 @@ AI_ESSAY_FILE_PATH = os.path.join(DATABASE_DIR, "ai_essays.csv")
 os.makedirs(os.path.dirname(AI_ESSAY_FILE_PATH), exist_ok=True)
 
 AI_MODELS = [
-    "deepseek/deepseek-chat-v3.1:free",
+    "deepseek/deepseek-chat-v3-0324:free",
     "openai/gpt-4o-mini",
-    "qwen/qwen-3-30b-a3b:free",
+    "qwen/qwen3-30b-a3b:free",
     "google/gemini-2.5-flash-lite",
+    "x-ai/grok-4-fast",
     "meta-llama/llama-4-maverick:free",
-    "mistralai/vixtral-small-24b-2507openai/gpt-oss-20b:free",
+    "openai/gpt-oss-20b:free",
 ]
 
 AI_MODEL_NAMES = [
@@ -29,8 +30,9 @@ AI_MODEL_NAMES = [
     "gtp-mini",
     "qwen:free",
     "gemini",
+    "grok",
     "llama:free",
-    "mistralgpt-oss:free",
+    "gpt-oss:free",
 ]
 
 
@@ -47,9 +49,9 @@ def get_current_index() -> int:
             df = pd.read_csv(AI_ESSAY_FILE_PATH)
             if len(df) > 0 and "ID" in df.columns:
                 processed = df[
-                    df["ia_essay"].notna()
-                    & (df["ia_essay"] != "")
-                    & (~df["ia_essay"].str.startswith("ERRO:", na=False))
+                    df["essay"].notna()
+                    & (df["essay"] != "")
+                    & (~df["essay"].str.startswith("ERRO:", na=False))
                 ]
                 if len(processed) > 0:
                     current_index = int(processed["ID"].max()) + 1
@@ -73,7 +75,7 @@ def initialize_output_file():
         "ID",
         "prompt",
         "title",
-        "ia_essay",
+        "essay",
         "c1",
         "c2",
         "c3",
@@ -191,7 +193,6 @@ def request_openrouter(prompt_text: str, model_id: str, api_key: str) -> str:
 def save_result(
     prompt_data: Dict[str, Any],
     generated_text: str,
-    ai_model_id: str,
     ai_model_name: str,
     time_taken: float,
 ):
@@ -202,8 +203,7 @@ def save_result(
     new_row = {
         "ID": index,
         "prompt": row["prompt"],
-        "title": row["title"] if "title" in row else "",
-        "ia_essay": generated_text,
+        "essay": generated_text,
         "c1": row["c1"],
         "c2": row["c2"],
         "c3": row["c3"],
@@ -218,8 +218,7 @@ def save_result(
     columns = [
         "ID",
         "prompt",
-        "title",
-        "ia_essay",
+        "essay",
         "c1",
         "c2",
         "c3",
@@ -280,7 +279,6 @@ def main():
                 save_result(
                     prompt_data,
                     generated_text,
-                    ai_model_id,
                     ai_model_name,
                     iteration_time,
                 )
@@ -291,9 +289,10 @@ def main():
                 print(f"[{current_index}/{total_rows - 1}] Erro: {e}")
                 if prompt_data is not None:
                     save_result(
-                        prompt_data, f"ERRO: {str(e)}", ai_model_id, ai_model_name, None
+                        prompt_data, f"ERRO: {str(e)}", ai_model_name, None
                     )
 
+            time.sleep(2)
             current_index += 1
             ai_model_id, ai_model_name = get_ai_model_by_index(current_index)
 
